@@ -1,3 +1,8 @@
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset=".github/logo-dark.svg">
+  <img src=".github/logo.svg" alt="" width="96" height="96">
+</picture>
+
 # speak
 
 `say`, but with the best open text-to-speech model, running on your own machine. After a one-time
