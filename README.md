@@ -81,8 +81,9 @@ speak stop --all                            # ... and everything waiting for its
 ```
 
 Several agent sessions can call `speak` at once: the processes take turns at the speakers, first
-come first served, instead of talking over each other. A waiting speak synthesises while it
-waits, so it starts the moment its turn comes; writing a file (`-o`) never waits.
+come first served, instead of talking over each other, with 800 ms of quiet between one and the
+next. A waiting speak synthesises while it waits, so it starts the moment its turn comes;
+writing a file (`-o`) never waits.
 `--background` checks the flags, the text and the voices before it returns (exit 2 or 4), then
 speaks detached. A speak ended by `speak stop` exits 0. stdout stays empty unless you ask for
 output (`--manifest -`, `--analyze`, `-v '?'`). The queue is a directory of OS-locked files in
