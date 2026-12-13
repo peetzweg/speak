@@ -1,6 +1,6 @@
 [package]
 name = "speak"
-version = "0.1.0"
+version = "0.2.0"
 edition = "2024"
 description = "say(1), but with the best open text-to-speech model, running on your own machine"
 authors = ["Philip Poloczek <phil.czek@gmail.com>"]

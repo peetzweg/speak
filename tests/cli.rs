@@ -12,7 +12,7 @@ use common::*;
 fn version_help_and_usage_errors() {
     let o = run(speak(None).arg("--version"));
     assert!(o.status.success());
-    assert!(stdout(&o).starts_with("speak 0.1"));
+    assert_eq!(stdout(&o).trim(), concat!("speak ", env!("CARGO_PKG_VERSION")));
     assert!(run(speak(None).arg("--help")).status.success());
 
     for args in [&["--bogus"][..], &["-m", "nope", "hi"], &["lexicon", "frobnicate"], &["models", "frob"], &["models", "download", "nope"]]
