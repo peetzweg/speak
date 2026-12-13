@@ -231,6 +231,14 @@ VS Code = V.S. code
 VSCode = V.S. code
 Xcode = X code
 
+# --- Desktops: Omarchy and Hyprland ---
+hyprctl = hyper C T L
+Hypridle = hyper-idle
+Hyprland = hyper-land
+Hyprlock = hyper-lock
+# oh-MAR-CHEE: no respelling gives this stress, so phonemes (with the US r in both accents).
+Omarchy = /ˌOmˈɑɹʧˈi/
+
 # --- Infrastructure, databases and cloud ---
 Appwrite = app write
 AWS = A.W.S.

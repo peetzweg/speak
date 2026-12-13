@@ -336,6 +336,8 @@ mod tests {
             ("C#", "sˈi ʃˈɑɹp", "sˈiː ʃˈɑːp"),
             ("async", "ˈAsˌɪŋk", ""),
             ("TODO", "tə dˈu", "tə dˈuː"),
+            ("Omarchy", "ˌOmˈɑɹʧˈi", ""),
+            ("Hyprland", "hˈIpəɹlˌænd", "hˈIpəlˌand"),
         ];
         for (text, want_us, want_gb) in cases {
             assert_eq!(builtin_reading(&us, text), want_us, "{text} (US)");
