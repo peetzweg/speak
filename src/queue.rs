@@ -6,7 +6,8 @@
 //! no earlier ticket is left, holding `play.lock` (which also names its pid) while it plays. The
 //! OS drops a dead process's locks, so a crash leaves nothing stuck: whoever finds a ticket nobody
 //! holds deletes it. Synthesis goes on while a process waits, so it speaks the moment its turn
-//! comes. Files (`-o`) never queue.
+//! comes, after [`GAP`]: a speaker that finishes notes the time in `ended`, and the next one
+//! keeps that much quiet after it, as between two people talking. Files (`-o`) never queue.
 
 use std::ffi::OsString;
 use std::fs::{self, File, OpenOptions};
@@ -19,6 +20,11 @@ use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 /// A `--background` parent's start time, handed to its child so the child keeps that place in line.
 pub const QUEUED_AT: &str = "SPEAK_QUEUED_AT";
 const PLAY_LOCK: &str = "play.lock";
+/// When the last speaker finished: nanoseconds since the Unix epoch, as text.
+const ENDED: &str = "ended";
+/// The quiet between one speaker and the next: longer than the pause between two paragraphs
+/// (600 ms), since the next one is a new message, often from someone else.
+pub const GAP: Duration = Duration::from_millis(800);
 
 pub fn dir() -> PathBuf {
     crate::paths::runtime_dir().join("queue")
@@ -39,6 +45,22 @@ pub struct Ticket {
 /// The speakers, held until dropped.
 pub struct Turn {
     _lock: File,
+}
+
+impl Drop for Turn {
+    /// Note when this speaker finished, for the next one's [`GAP`]. Written before the lock goes,
+    /// so the next one reads it. A stopped speaker exits without it: after `speak stop`, the next
+    /// one starts at once.
+    fn drop(&mut self) {
+        let _ = fs::write(dir().join(ENDED), now().to_string());
+    }
+}
+
+/// How long to stay quiet before playing: what is left of [`GAP`] after the last speaker ended.
+fn quiet_left(dir: &Path) -> Duration {
+    let ended: Option<u128> = fs::read_to_string(dir.join(ENDED)).ok().and_then(|s| s.trim().parse().ok());
+    let since = ended.map_or(GAP, |t| Duration::from_nanos(now().saturating_sub(t).try_into().unwrap_or(u64::MAX)));
+    GAP.saturating_sub(since)
 }
 
 const IDLE: u8 = 0;
@@ -86,6 +108,9 @@ impl Ticket {
         lock.lock()?;
         lock.set_len(0)?;
         write!(lock, "{}", std::process::id())?;
+        // Still QUEUED while quiet, so `speak stop` ends this process rather than a playback that
+        // hasn't begun.
+        std::thread::sleep(quiet_left(&dir));
         STATE.store(PLAYING, Ordering::SeqCst);
         Ok(Turn { _lock: lock })
     }
@@ -105,7 +130,7 @@ fn tickets(dir: &Path) -> io::Result<Vec<(String, PathBuf)>> {
         .filter_map(|e| {
             let e = e.ok()?;
             let name = e.file_name().into_string().ok()?;
-            (!name.starts_with('.') && name != PLAY_LOCK).then(|| (name, e.path()))
+            (!name.starts_with('.') && name != PLAY_LOCK && name != ENDED).then(|| (name, e.path()))
         })
         .collect();
     out.sort();
@@ -313,6 +338,27 @@ mod tests {
         drop(f);
         assert!(waiter.join().unwrap() >= Duration::from_millis(150));
         assert_eq!(tickets(&dir).unwrap(), vec![]);
+        let _ = fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn quiet_after_the_last_speaker() {
+        let dir = std::env::temp_dir().join(format!("speak-gap-test-{}", std::process::id()));
+        let _ = fs::remove_dir_all(&dir);
+        fs::create_dir_all(&dir).unwrap();
+        // Nobody spoke yet (or the note is unreadable): no wait.
+        assert_eq!(quiet_left(&dir), Duration::ZERO);
+        fs::write(dir.join(ENDED), "garbage").unwrap();
+        assert_eq!(quiet_left(&dir), Duration::ZERO);
+        // Just ended: nearly the whole gap; long ago: none. Never a ticket.
+        fs::write(dir.join(ENDED), now().to_string()).unwrap();
+        assert!(quiet_left(&dir) > GAP - Duration::from_millis(100));
+        assert_eq!(tickets(&dir).unwrap(), vec![]);
+        fs::write(dir.join(ENDED), (now() - 5_000_000_000).to_string()).unwrap();
+        assert_eq!(quiet_left(&dir), Duration::ZERO);
+        // A clock that went backwards waits at most the gap.
+        fs::write(dir.join(ENDED), (now() + 60_000_000_000).to_string()).unwrap();
+        assert!(quiet_left(&dir) <= GAP);
         let _ = fs::remove_dir_all(&dir);
     }
 }

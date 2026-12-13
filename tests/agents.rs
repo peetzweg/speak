@@ -83,7 +83,7 @@ fn queue_dir(run_dir: &Path) -> PathBuf {
 
 fn tickets(run_dir: &Path) -> Vec<String> {
     std::fs::read_dir(queue_dir(run_dir))
-        .map(|d| d.filter_map(|e| e.ok()?.file_name().into_string().ok()).filter(|n| n != "play.lock").collect())
+        .map(|d| d.filter_map(|e| e.ok()?.file_name().into_string().ok()).filter(|n| n != "play.lock" && n != "ended").collect())
         .unwrap_or_default()
 }
 
@@ -118,8 +118,10 @@ fn concurrent_speakers_take_turns_and_files_never_wait() {
     assert!(out_a.is_empty() && out_b.is_empty(), "stdout stays empty");
     assert!(file_done < a_end, "-o waited for the speakers");
     assert!(b_start >= a_end, "B started at {b_start}, before A ended at {a_end}");
-    // B synthesised while it waited, so it speaks the moment A is done.
-    assert!(b_sound >= a_end && b_sound - a_end < 300, "B sounded {} ms after A ended", b_sound as i128 - a_end as i128);
+    // B synthesised while it waited, so it speaks the moment A is done and the 800 ms gap between
+    // speakers has passed.
+    let after = b_sound as i128 - a_end as i128;
+    assert!((790..1100).contains(&after), "B sounded {after} ms after A ended");
     assert!(a_end - a_start > 3000, "A played only {} ms", a_end - a_start);
     assert!(tickets(&run_dir).is_empty(), "{:?}", tickets(&run_dir));
 }
